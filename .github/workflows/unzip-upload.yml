@@ -1,0 +1,86 @@
+# サポートページ（mima33.github.io）用
+# スマホから zip を1つアップロードするだけで、GitHub が中身を展開して正しい場所に置き直す仕組み。
+# 使い方：リポジトリの一番上（または upload フォルダ）に zip をアップロードする。数十秒で自動的に置き換わり、zip は消える。
+# zip の一番上にあるフォルダ（dreadnota-support など）だけを置き換える。ほかのアプリのフォルダには触らない。zip に _delete.txt を入れると、そこに書いたフォルダやファイルを消せる。
+name: zip を展開して置き換え
+
+on:
+  push:
+    paths:
+      - '*.zip'
+      - 'upload/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: unzip-upload
+  cancel-in-progress: false
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: zip を展開して置き換える
+        env:
+          MODE: merge
+          REQUIRE: index.html
+        run: |
+          # zip を展開して、リポジトリの中身を置き直す
+          #   MODE=mirror … zip の中身とリポジトリを同じにする（zip にないファイルは消す。.git .github は残す）
+          #   MODE=merge  … zip の一番上にあるフォルダだけを同じにし、ファイルは上書きする（ほかのフォルダには触らない）
+          #   REQUIRE     … zip の中にこのファイルがないときは何もしない（違う zip を上げたときの事故よけ）
+          #   zip の中に _delete.txt があれば、そこに書いたパス（1行に1つ）を消す
+          set -euo pipefail
+          shopt -s nullglob dotglob
+          MODE="${MODE:-mirror}"
+          REQUIRE="${REQUIRE:-}"
+          zips=( *.zip upload/*.zip )
+          if [ ${#zips[@]} -eq 0 ]; then echo "zip がありません"; exit 0; fi
+          work=$(mktemp -d)
+          for z in "${zips[@]}"; do
+            echo "展開: $z"
+            cp "$z" "$work/in.zip"
+            git rm -q --cached "$z" 2>/dev/null || true
+            rm -f "$z"
+            ex="$work/x"; rm -rf "$ex"; mkdir -p "$ex"
+            unzip -q "$work/in.zip" -d "$ex"
+            rm -rf "$ex/__MACOSX"
+            find "$ex" -name '.DS_Store' -delete
+            # 一番上がフォルダ1つだけなら、その中身を使う
+            root="$ex"
+            top=( "$ex"/* )
+            if [ ${#top[@]} -eq 1 ] && [ -d "${top[0]}" ]; then root="${top[0]}"; fi
+            if [ -n "$REQUIRE" ] && [ ! -e "$root/$REQUIRE" ]; then
+              echo "::error::zip の中に $REQUIRE がありません。違う zip かもしれないので、何もしませんでした"
+              exit 1
+            fi
+            del="$root/_delete.txt"
+            if [ "$MODE" = mirror ]; then
+              rsync -a --delete --exclude '/.git/' --exclude '/.github/' --exclude '/_delete.txt' "$root"/ ./
+            else
+              for e in "$root"/*; do
+                n=$(basename "$e")
+                [ "$n" = "_delete.txt" ] && continue
+                [ "$n" = ".git" ] || [ "$n" = ".github" ] && continue
+                if [ -d "$e" ]; then mkdir -p "./$n"; rsync -a --delete "$e"/ "./$n"/; else cp -f "$e" "./$n"; fi
+              done
+            fi
+            if [ -f "$del" ]; then
+              while IFS= read -r p || [ -n "$p" ]; do
+                p="${p%$'\r'}"; p="${p#/}"
+                [ -z "$p" ] && continue
+                case "$p" in *..*|.git|.git/*|.github|.github/*) echo "消さない: $p"; continue;; esac
+                if [ -e "$p" ]; then echo "削除: $p"; rm -rf -- "$p"; fi
+              done < "$del"
+            fi
+          done
+          rm -f _delete.txt
+          git add -A
+          if git diff --cached --quiet; then echo "変更はありませんでした"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898283+github-actions[bot]@users.noreply.github.com" commit -q -m "zip の中身に置き換え"
+          echo "置き換えました"
+      - name: GitHub に保存する
+        run: git push
