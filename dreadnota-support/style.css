@@ -35,3 +35,19 @@ a{color:var(--link)}
 footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);text-align:center}
 td ul{margin:0;padding-left:1.2em}td ul li{margin:0 0 2px}
 .lic{padding:10px 0;border-bottom:1px solid var(--line)}.lic h3{margin:0 0 2px}.lic p{margin:0}.lic .muted{overflow-wrap:anywhere}
+
+/* 右上の言語ボタン */
+header{position:relative}
+details.lang{margin-left:auto;position:relative;font-size:13px}
+details.lang>summary{list-style:none;display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;color:var(--sub);cursor:pointer;user-select:none;-webkit-user-select:none;white-space:nowrap}
+details.lang>summary::-webkit-details-marker{display:none}
+details.lang[open]>summary .chev{transform:rotate(180deg)}
+details.lang .langs{position:absolute;right:0;top:calc(100% + 6px);z-index:10;min-width:180px;max-height:70vh;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px 0;display:flex;flex-direction:column}
+details.lang .langs a{padding:8px 16px;color:var(--ink);text-decoration:none;white-space:nowrap}
+details.lang .langs a[aria-current]{font-weight:bold;color:var(--link)}
+.tnote{margin-top:24px}
+@media (max-width:520px){nav{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}}
+html[lang="zh-Hans"] body{font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+html[lang="zh-Hant"] body{font-family:"PingFang TC","Microsoft JhengHei",sans-serif}
+html[lang="ko"] body{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}
+html:not([lang="ja"]):not([lang^="zh"]):not([lang="ko"]) body{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;letter-spacing:0}
